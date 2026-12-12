@@ -23,7 +23,7 @@ const message = useMessage()
 const notification = useNotification()
 
 const {
-    toggleDark, isDark, isTelegram, showAdminPage,
+    toggleDark, isDark, isTelegram, showAdminPage, showUserSystem,
     showAuth, auth, loading, openSettings, preferredLocale, userSettings
 } = useGlobalState()
 const route = useRoute()
@@ -147,7 +147,7 @@ const menuOptions = computed(() => [
             }
         ),
         key: "user",
-        show: !isTelegram.value
+        show: showUserSystem.value && !isTelegram.value
     },
     {
         label: () => h(
@@ -241,7 +241,7 @@ const logoClick = async () => {
 onMounted(async () => {
     await api.getOpenSettings(message, notification);
     // make sure user_id is fetched
-    if (!userSettings.value.user_id) await api.getUserSettings(message);
+    if (showUserSystem.value && !userSettings.value.user_id) await api.getUserSettings(message);
 });
 </script>
 
@@ -253,7 +253,7 @@ onMounted(async () => {
             </template>
             <template #avatar>
                 <div @click="logoClick">
-                    <n-avatar style="margin-left: 10px;" src="/logo.png" />
+                    <n-avatar class="header-logo" src="/logo.png" />
                 </div>
             </template>
             <template #extra>
@@ -271,7 +271,7 @@ onMounted(async () => {
                                 <n-icon :component="Language" />
                             </template>
                             {{ currentLocaleLabel }}
-                            <n-icon :component="KeyboardArrowDownOutlined" style="margin-left: 4px;" />
+                            <n-icon :component="KeyboardArrowDownOutlined" style="margin-inline-start: 4px;" />
                         </n-button>
                     </n-dropdown>
                     <n-button
@@ -331,6 +331,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.header-logo {
+    margin-inline-start: 10px;
+}
+
 :deep(.n-page-header) {
     align-items: center;
     flex-wrap: nowrap;
@@ -376,6 +380,11 @@ onMounted(async () => {
 .header-locale-button {
     display: inline-flex;
     align-items: center;
+}
+
+/* The dropdown's positioning engine measures from the physical left edge. */
+:global(html[dir="rtl"] .v-binder-follower-content:has(> .header-locale-dropdown)) {
+    left: 0;
 }
 
 .header-locale-button :deep(.n-button__content) {
@@ -435,7 +444,7 @@ onMounted(async () => {
 
 .mobile-menu-action-arrow {
     flex: 0 0 auto;
-    margin-left: 2px;
+    margin-inline-start: 2px;
 }
 
 .n-alert {
@@ -450,7 +459,7 @@ onMounted(async () => {
 
 .center {
     display: flex;
-    text-align: left;
+    text-align: start;
     place-items: center;
     justify-content: center;
     margin: 20px;
@@ -460,9 +469,19 @@ onMounted(async () => {
     margin-top: 10px;
 }
 
+@media (width < 768px) {
+    :deep(.n-page-header) {
+        padding-inline: 16px;
+    }
+
+    .header-logo {
+        margin-inline-start: 0;
+    }
+}
+
 @media (max-width: 640px) {
     :deep(.n-page-header) {
-        padding: 10px 12px;
+        padding-block: 10px;
     }
 
     :deep(.n-page-header__title) {

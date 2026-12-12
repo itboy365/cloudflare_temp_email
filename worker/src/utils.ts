@@ -105,18 +105,17 @@ export const getIntValue = (
     defaultValue: number = 0
 ): number => {
     if (typeof value === "number") {
-        return value;
+        return Number.isFinite(value) ? Math.trunc(value) : defaultValue;
     }
-    if (typeof value === "string") {
-        try {
-            return parseInt(value);
-        } catch (e) {
-            console.error(`Failed to parse int value: ${value}`);
-        }
-    }
-    return defaultValue;
-}
+    if (typeof value !== "string" || value.trim() === "") return defaultValue;
 
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return defaultValue;
+
+    // Validate the whole string, then keep the legacy integer interpretation.
+    const integer = parseInt(value);
+    return Number.isFinite(integer) ? integer : Math.trunc(parsed);
+};
 export const getStringArray = (
     value: string | string[] | undefined | null
 ): string[] => {
@@ -294,20 +293,19 @@ export const getAnotherWorkerList = (c: Context<HonoCustomType>): AnotherWorker[
 }
 
 export const getPasswords = (c: Context<HonoCustomType>): string[] => {
-    if (!c.env.PASSWORDS) {
+    if (c.env.PASSWORDS === undefined || c.env.PASSWORDS === "") {
         return [];
     }
-    // check if PASSWORDS is an array, if not use json.parse
-    if (!Array.isArray(c.env.PASSWORDS)) {
-        try {
-            const res = JSON.parse(c.env.PASSWORDS) as string[];
-            return res.filter((item) => item.length > 0);
-        } catch (e) {
-            console.error("Failed to parse PASSWORDS", e);
-            return [];
+    try {
+        const passwords: unknown = Array.isArray(c.env.PASSWORDS)
+            ? c.env.PASSWORDS : JSON.parse(c.env.PASSWORDS);
+        if (!Array.isArray(passwords) || passwords.some(password => typeof password !== "string")) {
+            throw new Error("Invalid PASSWORDS configuration");
         }
+        return passwords.filter(password => password.length > 0);
+    } catch {
+        throw new Error("Invalid PASSWORDS configuration");
     }
-    return c.env.PASSWORDS.filter((item) => item.length > 0);
 }
 
 export const getAdminPasswords = (c: Context<HonoCustomType>): string[] => {
@@ -436,6 +434,42 @@ export const isAddressCountLimitReached = async (
     return count >= maxAddressCount;
 };
 
+/**
+ * Convert HTML string to plain text for notification previews.
+ * Strips markup, converts linebreaks, decodes HTML entities and numeric character references.
+ *
+ * @param html - The HTML string to convert
+ * @returns Plain text representation of the HTML content
+ */
+export function htmlToText(html: string): string {
+    if (!html) return "";
+    return html
+        .replace(/<\s*(script|style|head|svg)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, ' ')
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<a\b[^>]*\bhref=(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi, ' $3 ')
+        .replace(/<\s*br\s*\/?>/gi, '\n')
+        .replace(/<\/\s*(p|div|tr|td|th|li|table|section|article|header|footer|h[1-6])\s*>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&#(\d+);/g, (_, code) => {
+            const num = parseInt(code, 10);
+            return num >= 0 && num <= 0x10ffff ? String.fromCodePoint(num) : '';
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_, code) => {
+            const num = parseInt(code, 16);
+            return num >= 0 && num <= 0x10ffff ? String.fromCodePoint(num) : '';
+        })
+        .replace(/[ \t\r\f\v]+/g, ' ')
+        .replace(/\n\s+/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
 export default {
     getJsonObjectValue,
     getSetting,
@@ -466,5 +500,6 @@ export default {
     checkUserPassword,
     getJsonSetting,
     getJsonValue: getJsonObjectValue,
-    getStringList: getStringArray
+    getStringList: getStringArray,
+    htmlToText
 }
