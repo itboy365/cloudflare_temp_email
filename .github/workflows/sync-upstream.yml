@@ -25,5 +25,10 @@ jobs:
             echo "Already up to date"
             exit 0
           fi
-          git merge --no-edit upstream/main
+          BEFORE=$(git rev-parse HEAD)
+          git merge --no-commit --no-ff upstream/main
+          rm -rf .github/workflows
+          git checkout $BEFORE -- .github/workflows/
+          git add -A
+          git commit -m "sync: merge upstream $(date -u +%F)"
           git push origin main
