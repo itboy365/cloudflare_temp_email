@@ -1,8 +1,9 @@
 name: Upstream Sync
 
 on:
-  schedule:
-    - cron: '0 19 * * *'
+  # 定时任务时间（已由 Cloudflare itboy-cron 触发）
+  # schedule:
+  #   - cron: '* * * * *'
   workflow_dispatch:
 
 permissions:
